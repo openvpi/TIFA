@@ -26,17 +26,17 @@ Step 1: Start with a separate Python environment, such as a Conda environment.
 
 Step 2: Install the latest version of PyTorch following its [official website](https://pytorch.org/get-started/locally/).
 
-Step 3: Install the project dependencies:
+Step 3: Install the project dependencies with ONNX Runtime for the default Japanese and English converters.
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt "g2pflow[all]==0.5.0"
 ```
 
 Run the commands below from the repository root. Dataset, dictionary and asset paths in the example configurations are relative to this directory.
 
 ### G2P resources
 
-TIFA uses [g2pflow](https://github.com/openvpi/g2pflow) for grapheme-to-phoneme conversion. The default pipeline in [configs/g2p.yaml](configs/g2p.yaml) includes Chinese (Mandarin & Yue), Japanese and English converters. Prepare the dictionaries, optional backends (`g2pflow[ja]` and `g2pflow[lstm]`) and model assets for your configured converters as described in [G2P.md](docs/G2P.md#resources).
+TIFA uses [g2pflow](https://github.com/openvpi/g2pflow) for grapheme-to-phoneme conversion. The [default pipeline](configs/g2p.yaml) supports Mandarin, Cantonese, Japanese (Kashi) and English. The first Japanese conversion downloads missing UniDic and Kashi resources. See [G2P resources](docs/G2P.md#resources) for offline setup and English model files.
 
 ### Pretrained models
 
@@ -47,6 +47,8 @@ Full list: [releases](https://github.com/openvpi/TIFA/releases)
 | TIFA-1.0    | 1.0 model with 4 languages                  | [PyTorch](https://github.com/openvpi/TIFA/releases/tag/v1.0.0) |
 | TIFA-1.0-ST | 1.0 model with 4 languages and special tags | [PyTorch](https://github.com/openvpi/TIFA/releases/tag/v1.0.0) |
 | VED-2026.10 | Voice event detector for AP, EP and GS      | [PyTorch](https://github.com/openvpi/TIFA/releases/tag/v1.0.1) |
+
+**Using TIFA 1.0 or 1.0-ST with Japanese text?** Both archives select MeCab in their own `config.yaml`. To switch to Kashi, apply the [matching configuration patch](docs/G2P.md#upgrading-tifa-10-models). You can keep your existing weights and vocabulary.
 
 ## Inference
 

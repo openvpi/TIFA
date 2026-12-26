@@ -10,11 +10,9 @@ binarizer:
         kwargs:
           dict_path: "dictionaries/ds-zh-pinyin-lite.txt"
       # Japanese: kanji + kana
-      - id: japanese-mecab
+      - id: japanese-kashi
         kwargs:
           dict_path: "dictionaries/japanese_dict_full.txt"
-          nbest: 32
-          double_written_sokuon: false
       # Chinese (Yue): hanzi
       - id: yue-jyutping
         kwargs:

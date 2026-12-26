@@ -16,38 +16,47 @@ included under `dictionaries/`:
 | --- | --- | --- |
 | Mandarin | `ds-zh-pinyin-lite.txt` | `chinese-pinyin`, `dictionary` |
 | Cantonese | `jyutping_dict.txt` | `yue-jyutping`, `dictionary` |
-| Japanese | `japanese_dict_full.txt` | `japanese-mecab`, `dictionary` |
+| Japanese | `japanese_dict_full.txt` | `japanese-kashi`, `dictionary` |
 | English | `ds_cmudict-07b.txt` | `lstm` |
 
-Install the optional backends needed by your pipeline:
+For the default pipeline, install the `all` extra to run Kashi and the English LSTM.
+The base package includes MeCab support.
 
 ```bash
-pip install "g2pflow[ja]>=0.3.0,<0.4.0"    # Japanese MeCab and UniDic
-pip install "g2pflow[lstm]>=0.3.0,<0.4.0"  # English ONNX inference
+python -m pip install "g2pflow[all]==0.5.0"
 ```
 
-Use `pip install "g2pflow[all]>=0.3.0,<0.4.0"` to install both backends for the
-default configuration. Language filtering does not prevent configured converters
-from being constructed, so their dictionary and model metadata files must exist.
+Both TIFA 1.0 model archives already include the four pronunciation dictionaries
+and English LSTM files. Keep them beside the model. Language filters apply after
+pipeline construction, so even a Japanese-only run needs the English metadata
+when the LSTM converter is configured.
 
 ### Japanese
 
-g2pflow initializes MeCab on the first Japanese conversion. If the default full
-UniDic dictionary is missing, it downloads the dictionary under a process lock.
-For offline use, prepare it in the same Python environment in advance:
+Kashi uses UniDic CWJ 2025.12 for segmentation and kashi-g2p v1.1.0 to rank
+readings. The bundled `japanese_dict_full.txt` maps readings to model phonemes.
+On first use, g2pflow 0.5.0 downloads missing resources to
+`~/.cache/g2pflow/unidic/2025.12/` and `~/.cache/g2pflow/kashi/v1.1.0/`
+(about 838 MB to download with an empty cache). Set `G2PFLOW_CACHE_DIR` to
+change the cache root. MeCab uses the same UniDic cache.
+
+For offline use, run this once from the repository root with network access.
+It exercises only the Japanese converter. Keep the cache or copy it to the
+offline machine under the same cache layout.
 
 ```bash
-python -m unidic download
+python -c "from g2pflow import get_converter; ja = get_converter('japanese-kashi')(dict_path='dictionaries/japanese_dict_full.txt'); print(len(ja.convert('今日は晴れ')))"
 ```
 
-To use a preinstalled dictionary, set `kwargs.unidic_dir` on `japanese-mecab` to
-the directory containing `sys.dic` and `mecabrc`. An explicit directory is loaded
-directly. The other settings in the default configuration, including `nbest` and
-`double_written_sokuon`, are passed to g2pflow unchanged.
+To use existing files directly, set `unidic_dir`, `model_path` and
+`lexicon_path` in the Japanese converter's `kwargs`. Each explicit path
+overrides the corresponding download. See the
+[g2pflow 0.5.0 guide](https://github.com/openvpi/g2pflow/blob/v0.5.0/docs/usage.md)
+for supported dictionary versions.
 
 ### English
 
-Download the model package from
+For a source checkout without English assets, download the model package from
 [LstmG2p v1.0.0](https://github.com/wolfgitpr/LstmG2p/releases/tag/v1.0.0) and
 extract `encoder.onnx`, `decoder.onnx`, `char.json` and `phonemes.json` into
 `assets/LstmG2p-Eng`, or set the converter's `model_path` to their directory.
@@ -56,7 +65,42 @@ the dictionary; use the `dictionary` converter for dictionary-only conversion.
 
 Converter options, pronunciation dictionary formats and the full output
 structure are documented in
-[g2pflow's usage guide](https://github.com/openvpi/g2pflow/blob/main/docs/usage.md).
+[g2pflow's usage guide](https://github.com/openvpi/g2pflow/blob/v0.5.0/docs/usage.md).
+
+## Upgrading TIFA 1.0 models
+
+Inference reads `inference.g2p` from the model's own `config.yaml`. Updating
+the repository's `configs/g2p.yaml` leaves existing models on `japanese-mecab`.
+The original configuration still works with g2pflow 0.5.0 and its UniDic
+downloader. To use Kashi, update TIFA and its dependencies first.
+
+Back up `config.yaml`, then download the matching patch from
+[TIFA releases](https://github.com/openvpi/TIFA/releases) (v1.0.2).
+Save it beside `model.pt` and run the command for your model from that directory.
+
+| Model | Patch command |
+| --- | --- |
+| TIFA-1.0-ST | `git apply TIFA-1.0-ST-g2p.patch` |
+| TIFA-1.0 | `git apply TIFA-1.0-g2p.patch` |
+
+Each patch changes only the Japanese converter in `config.yaml`. Run inference
+with `-l ja` and omit `--g2p` to use it. To switch back, restore the backup
+or repeat the command with `git apply -R`.
+
+If you have a customized configuration or do not use Git, edit the Japanese
+entry under `inference.g2p.converters` by hand. Change `japanese-mecab` to
+`japanese-kashi` and remove `nbest` and `double_written_sokuon` from its
+`kwargs`. Keep `dict_path` and the leading `@`. The example below shows the
+updated entry for TIFA-1.0-ST.
+
+```yaml
+- id: japanese-kashi
+  kwargs:
+    dict_path: '@dictionaries/japanese_dict_full.txt'
+```
+
+If you pass `--g2p`, make the same edits to the [standalone pipeline](#custom-inference-configuration)
+under its top-level `converters` list. It overrides the model configuration.
 
 ## Configuration
 
